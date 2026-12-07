@@ -2,6 +2,10 @@
 
 本地优先的桌面笔记应用，使用 Go、Wails、Gorm、SQLite、Vue 3、TypeScript、Tailwind 和 Pinia 构建。
 
+## 截图
+
+![主工作台](docs/screenshots/main.png)
+
 ## 当前能力
 
 - Wails 桌面应用入口与窗口约束
@@ -61,19 +65,45 @@ Gin debug 服务默认禁用，普通 UI 不依赖本地 HTTP 服务。后续如
 - `wails generate module` 目前可能提示 `time.Time` 类型映射警告，因为部分服务仍直接返回 domain 模型。命令通常能成功，后续可统一收敛到字符串时间 DTO。
 - `npm audit` 可能报告依赖风险，其中部分修复需要破坏性升级，本轮未自动处理。
 
-## 本地 MCP / Codex
+## AI 客户端接入（MCP）
 
-应用可以作为本地 MCP 服务运行，供 Codex 等 AI 客户端连接。
+应用可以作为本地 MCP 服务运行，供 Claude Code、Codex、Cline 等 AI 客户端读写你的本地笔记。所有数据只在本机处理，不经过任何云端。
 
-已安装版本：
+MCP 访问模式默认是 `read_only`。打开应用里的“AI 客户端接入”面板，可以在 `disabled`、`read_only`、`read_write` 之间切换。需要写入权限后，客户端才能创建、更新、替换内容、打标签或归档笔记。永久删除、清空回收站和不受限制的批量改写不会通过 MCP 暴露。
+
+### Claude Code
 
 ```powershell
-codex mcp add zhilu-notes -- "C:\Program Files\Zhilu Notes\notes.exe" --mcp
+# 已安装版本
+claude mcp add zhilu-notes -- "C:\Program Files\Zhilu Notes\notes.exe" --mcp
+
+# 开发版本
+go build -o build\bin\notes.exe .
+claude mcp add zhilu-notes -- ".\build\bin\notes.exe" --mcp
 ```
 
-开发版本：
+也可以提交到仓库根目录的 `.mcp.json`（项目级，团队共享）：
+
+```json
+{
+  "mcpServers": {
+    "zhilu-notes": {
+      "command": "C:\\Program Files\\Zhilu Notes\\notes.exe",
+      "args": ["--mcp"]
+    }
+  }
+}
+```
+
+用 `claude mcp list` 查看已配置的服务器，`claude mcp remove zhilu-notes` 移除。
+
+### Codex
 
 ```powershell
+# 已安装版本
+codex mcp add zhilu-notes -- "C:\Program Files\Zhilu Notes\notes.exe" --mcp
+
+# 开发版本
 go build -o build\bin\notes.exe .
 codex mcp add zhilu-notes -- ".\build\bin\notes.exe" --mcp
 ```
@@ -86,6 +116,24 @@ command = "C:\\Program Files\\Zhilu Notes\\notes.exe"
 args = ["--mcp"]
 ```
 
-MCP 访问模式默认是 `read_only`。打开应用里的“AI 客户端接入”面板，可以在 `disabled`、`read_only`、`read_write` 之间切换。Codex 需要写入权限后，才能创建、更新、替换内容、打标签或归档笔记。永久删除、清空回收站和不受限制的批量改写不会通过 MCP 暴露。
+### DeepSeek 模型
+
+DeepSeek 是模型而不是 MCP 客户端，需要搭配支持 MCP 的客户端使用，配置方法与上面相同，只需把客户端中的模型切换为 DeepSeek。常用方式：
+
+- **Cline / Roo Code（VS Code 插件）**：填入 DeepSeek API Key，在 MCP 配置中添加：
+
+```json
+{
+  "mcpServers": {
+    "zhilu-notes": {
+      "command": "C:\\Program Files\\Zhilu Notes\\notes.exe",
+      "args": ["--mcp"]
+    }
+  }
+}
+```
+
+- **Claude Code + DeepSeek**：通过兼容接口把 Claude Code 的模型指向 DeepSeek 后，直接使用上文 Claude Code 的命令即可，无需额外配置。
+- **Cherry Studio 等桌面客户端**：同样支持 MCP 服务器，配置格式相同。
 
 发布包需要包含支持 `--mcp` 的主程序。单独的 `notes-mcp.exe` 包装器是可选项；当前实现使用 `notes.exe --mcp`。
